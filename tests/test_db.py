@@ -61,12 +61,35 @@ def test_machine_health(conn):
     health = get_machine_health(conn, 4)
     assert health["brew_count"] == 1
     assert health["last_brew"] == "2026-06-01 08:00:00"
+    assert health["specialty_drink"] == {"name": "espresso", "label": "Espresso", "count": 1}
     assert health["last_maintenance"]["type"] == "descale"
     assert health["recent_errors"][0]["error_code"] == "E42"
 
 
 def test_machine_health_unknown_machine(conn):
     assert get_machine_health(conn, 999) is None
+
+
+def test_specialty_is_most_brewed_drink(conn):
+    insert_brew(conn, 1, "latte", "2026-06-01 08:00:00", 40.0, 88.0, "csv")
+    insert_brew(conn, 1, "espresso", "2026-06-01 09:00:00", 27.0, 92.0, "csv")
+    insert_brew(conn, 1, "espresso", "2026-06-01 10:00:00", 27.0, 92.0, "csv")
+    conn.commit()
+    assert get_machine_health(conn, 1)["specialty_drink"]["name"] == "espresso"
+    assert get_machine_health(conn, 1)["specialty_drink"]["count"] == 2
+
+
+def test_specialty_none_without_brews(conn):
+    assert get_machine_health(conn, 1)["specialty_drink"] is None
+
+
+def test_specialty_tie_goes_to_lowest_drink_id(conn):
+    insert_brew(conn, 1, "lungo", "2026-06-01 08:00:00", 38.0, 90.0, "csv")
+    insert_brew(conn, 1, "espresso", "2026-06-01 09:00:00", 27.0, 92.0, "csv")
+    conn.commit()
+    ids = {d["name"]: d["id"] for d in get_drink_types(conn)}
+    expected = min(("lungo", "espresso"), key=ids.get)
+    assert get_machine_health(conn, 1)["specialty_drink"]["name"] == expected
 
 
 def test_reset_db_clears_events(conn):

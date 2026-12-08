@@ -45,7 +45,11 @@ def test_machines_list_and_health(db):
     assert r.status == 200
     health = r.json()
     assert health["brew_count"] == 2
+    assert health["specialty_drink"]["name"] == "espresso"
+    assert health["specialty_drink"]["count"] == 2
     assert health["last_maintenance"]["type"] == "descale"
+
+    assert request(app, "GET", "/api/machines/4").json()["specialty_drink"] is None
 
 
 def test_machine_health_404(db):
