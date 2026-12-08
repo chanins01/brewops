@@ -15,10 +15,19 @@
   <main>
     <!-- Zone 1: dashboard -->
     <section id="dashboard">
+      <form id="range-filter" class="range-filter">
+        <label for="range-start">From</label>
+        <input type="date" id="range-start">
+        <label for="range-end">To</label>
+        <input type="date" id="range-end">
+        <button type="button" id="range-clear">All time</button>
+        <p id="range-message" class="message" role="status"></p>
+      </form>
+
       <div class="stat-tiles">
         <div class="tile">
           <span class="tile-number" id="total-brews">–</span>
-          <span class="tile-label">brews total</span>
+          <span class="tile-label" id="total-brews-label">brews total</span>
         </div>
         <div class="tile">
           <span class="tile-number" id="brews-today">–</span>

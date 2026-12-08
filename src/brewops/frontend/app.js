@@ -11,6 +11,16 @@ async function fetchJSON(url, options) {
 
 // ---- dashboard ----
 
+function rangeQuery() {
+  const start = document.getElementById("range-start").value;
+  const end = document.getElementById("range-end").value;
+  if (!start && !end) return "";
+  const params = new URLSearchParams();
+  if (start) params.append("start", start);
+  if (end) params.append("end", end);
+  return "?" + params.toString();
+}
+
 function renderDrinkBars(perDrink) {
   const container = document.getElementById("drink-bars");
   container.innerHTML = "";
@@ -32,7 +42,7 @@ function renderTimeline(perDay) {
   if (perDay.length === 0) return;
   const width = 600;
   const height = 130;
-  const max = Math.max(...perDay.map((d) => d.count));
+  const max = Math.max(1, ...perDay.map((d) => d.count));
   const barWidth = width / perDay.length;
   perDay.forEach((day, i) => {
     const barHeight = (day.count / max) * (height - 10);
@@ -74,16 +84,41 @@ function renderMachineCards(healths) {
 }
 
 async function loadDashboard() {
-  const stats = await fetchJSON("/api/stats");
+  const start = document.getElementById("range-start").value;
+  const end = document.getElementById("range-end").value;
+  const message = document.getElementById("range-message");
+  message.textContent = "";
+  message.className = "message";
+
+  if (start && end && start > end) {
+    message.textContent = "Start date must not be after end date.";
+    message.classList.add("error");
+    return;
+  }
+
+  const stats = await fetchJSON("/api/stats" + rangeQuery());
   document.getElementById("total-brews").textContent = stats.total_brews;
-  const lastDay = stats.per_day[stats.per_day.length - 1];
-  document.getElementById("brews-today").textContent = lastDay ? lastDay.count : 0;
+
+  const lastActiveDayEntry = stats.per_day
+    .slice()
+    .reverse()
+    .find((d) => d.count > 0);
+  document.getElementById("brews-today").textContent = lastActiveDayEntry ? lastActiveDayEntry.count : 0;
+
+  const isFiltered = start || end;
+  const totalBrewsLabel = document.getElementById("total-brews-label");
+  if (totalBrewsLabel) {
+    totalBrewsLabel.textContent = isFiltered ? "brews in range" : "brews total";
+  }
+
   renderDrinkBars(stats.per_drink);
   renderTimeline(stats.per_day);
 
   const machines = await fetchJSON("/api/machines");
   document.getElementById("machine-count").textContent = machines.length;
-  const healths = await Promise.all(machines.map((m) => fetchJSON(`/api/machines/${m.id}`)));
+  const healths = await Promise.all(
+    machines.map((m) => fetchJSON(`/api/machines/${m.id}` + rangeQuery()))
+  );
   renderMachineCards(healths);
 }
 
@@ -103,6 +138,21 @@ function fillSelect(select, items, valueKey, labelKey) {
     option.textContent = item[labelKey];
     select.appendChild(option);
   }
+}
+
+function setupRangeFilter() {
+  const startInput = document.getElementById("range-start");
+  const endInput = document.getElementById("range-end");
+  const clearButton = document.getElementById("range-clear");
+
+  startInput.addEventListener("change", () => loadDashboard());
+  endInput.addEventListener("change", () => loadDashboard());
+
+  clearButton.addEventListener("click", () => {
+    startInput.value = "";
+    endInput.value = "";
+    loadDashboard();
+  });
 }
 
 async function setupForms() {
@@ -157,3 +207,4 @@ loadDashboard().catch((error) => {
   console.error("Dashboard failed to load:", error);
 });
 setupForms().catch((error) => console.error("Form setup failed:", error));
+setupRangeFilter();

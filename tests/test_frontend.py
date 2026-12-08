@@ -42,6 +42,14 @@ def test_static_assets_served(db):
     assert "bar-fill" in css.text
 
 
+def test_index_contains_range_filter_controls(db):
+    r = request(get_app(), "GET", "/")
+    assert r.status == 200
+    assert 'id="range-start"' in r.text
+    assert 'id="range-end"' in r.text
+    assert 'id="range-clear"' in r.text
+
+
 def test_frontend_has_no_external_resources():
     # the SVG namespace is an identifier, not a fetched resource
     allowed = ("http://www.w3.org/2000/svg", "http://localhost")

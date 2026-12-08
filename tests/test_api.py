@@ -118,3 +118,62 @@ def test_post_maintenance(db):
         "timestamp": "2026-06-06 09:00:00",
     })
     assert r.status == 400
+
+
+def test_stats_with_date_range_start_only(db):
+    r = request(app, "GET", "/api/stats?start=2026-06-02")
+    assert r.status == 200
+    stats = r.json()
+    assert stats["total_brews"] == 1
+    per_drink = {d["name"]: d["count"] for d in stats["per_drink"]}
+    assert per_drink["latte"] == 1
+
+
+def test_stats_with_date_range_end_only(db):
+    r = request(app, "GET", "/api/stats?end=2026-06-01")
+    assert r.status == 200
+    stats = r.json()
+    assert stats["total_brews"] == 2
+    per_drink = {d["name"]: d["count"] for d in stats["per_drink"]}
+    assert per_drink["espresso"] == 2
+
+
+def test_stats_with_date_range_both(db):
+    r = request(app, "GET", "/api/stats?start=2026-06-02&end=2026-06-02")
+    assert r.status == 200
+    stats = r.json()
+    assert stats["total_brews"] == 1
+    per_drink = {d["name"]: d["count"] for d in stats["per_drink"]}
+    assert per_drink["latte"] == 1
+
+
+def test_stats_date_validation_bad_format(db):
+    r = request(app, "GET", "/api/stats?start=banana")
+    assert r.status == 400
+    assert "unparsable date" in r.json()["detail"]
+
+
+def test_stats_date_validation_start_after_end(db):
+    r = request(app, "GET", "/api/stats?start=2026-06-05&end=2026-06-01")
+    assert r.status == 400
+    assert "start must not be after end" in r.json()["detail"]
+
+
+def test_stats_empty_string_params(db):
+    r = request(app, "GET", "/api/stats?start=&end=")
+    assert r.status == 200
+    stats = r.json()
+    assert stats["total_brews"] == 3
+
+
+def test_machine_health_with_date_range(db):
+    r = request(app, "GET", "/api/machines/1?start=2026-06-02&end=2026-06-02")
+    assert r.status == 200
+    health = r.json()
+    assert health["brew_count"] == 0
+    assert health["last_maintenance"]["type"] == "descale"
+
+
+def test_machine_health_404_with_range(db):
+    r = request(app, "GET", "/api/machines/999?start=2026-06-01")
+    assert r.status == 404
